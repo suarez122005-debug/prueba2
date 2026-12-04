@@ -1,0 +1,31 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iniciar sesión · Oscar Miró Quesada</title><link rel="stylesheet" href="estilos.css"></head><body>
+<div class="dividido">
+  <section class="izq"><div class="logo"><img src="img/logo.png" alt="Logo de la I.E.P. Oscar Miró Quesada" width="140"></div>
+    <h1>Oscar Miró Quesada</h1>
+    <p class="sub">Institución Educativa Privada · Valdiviezo, Ate</p>
+    <p class="contacto">Teléfono: <a href="tel:+51957301371">957 301 371</a><br>Correo: <a href="mailto:OMQ@gmail.com">OMQ@gmail.com</a></p></section>
+  <section class="der"><div class="tarjeta">
+    <h1>Iniciar sesión</h1>
+    <form id="f" novalidate>
+      <label for="correo">Correo</label><input id="correo" type="email" autocomplete="username" placeholder="correo@colegio.edu.pe" required>
+      <label for="clave">Contraseña</label><input id="clave" type="password" autocomplete="current-password" required>
+      <p><button id="b" style="width:100%;margin-top:18px">Ingresar</button></p>
+      <p id="m" class="msg" role="alert"></p>
+    </form>
+    <hr style="border:0;border-top:1px solid var(--borde);margin:18px 0">
+    <p style="margin:0 0 10px;color:var(--mut);font-size:14px">¿Aún no tienes cuenta?</p>
+    <a class="btn sec" href="registro.html" style="width:100%">Crear cuenta</a>
+    <p style="font-size:13px;color:var(--mut);margin:10px 0 0">Tu solicitud debe ser aprobada por el director.</p>
+  </div></section>
+</div>
+<script src="app.js"></script><script>
+const f = document.getElementById('f'), m = document.getElementById('m'), b = document.getElementById('b');
+f.addEventListener('submit', async e => {
+  e.preventDefault(); b.disabled = true; mensaje(m, '');
+  try {
+    const d = await api('/api/auth/login', { method: 'POST', body: { correo: f.correo.value, clave: f.clave.value } });
+    location.href = d.rol === 'DIRECTOR' ? '/solicitudes.html' : '/inicio.html';
+  } catch (err) { mensaje(m, err.message, 'err'); b.disabled = false; }
+});
+</script></body></html>

@@ -1,0 +1,20 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mis notas</title><link rel="stylesheet" href="estilos.css"></head><body>
+<div class="app"><nav class="lateral" id="menu" aria-label="Menú principal"></nav>
+<main><h1>Mis notas</h1><p id="sub" class="msg" style="margin:0 0 12px;color:var(--mut)"></p>
+<div class="tarjeta tabla-scroll"><table class="sinclic"><thead><tr><th>Curso</th><th>Bim. 1</th><th>Bim. 2</th><th>Bim. 3</th><th>Bim. 4</th><th>Promedio</th><th>Condición</th></tr></thead><tbody id="filas"></tbody></table>
+<p id="vacio" class="vacio oculto"></p></div>
+<p class="vacio" style="padding:0;margin-top:12px">Escala de 0 a 20; se aprueba desde 11. El promedio final considera los bimestres que ya tienen notas.</p>
+<p id="m" class="msg" role="alert"></p></main></div>
+<script src="app.js"></script><script>
+const $ = id => document.getElementById(id), n = v => (v == null ? '—' : String(Number(v)));
+exigir('ALUMNO').then(async u => {
+  if (!u) return;
+  const d = await api('/api/notas/mis-notas');
+  if (!d.matricula) { $('vacio').classList.remove('oculto'); $('vacio').textContent = 'Todavía no tienes una matrícula activa.'; return; }
+  const g = d.matricula; $('sub').textContent = `Año ${g.anio} · ${g.grado} ${g.nivel.toLowerCase()} · sección ${g.seccion}`;
+  if (!d.cursos.length) { $('vacio').classList.remove('oculto'); $('vacio').textContent = 'Tu sección aún no tiene cursos asignados.'; return; }
+  $('filas').innerHTML = d.cursos.map(c => `<tr><td>${esc(c.curso)}</td><td>${n(c.b1)}</td><td>${n(c.b2)}</td><td>${n(c.b3)}</td><td>${n(c.b4)}</td><td>${n(c.promedio_final)}</td>
+    <td>${c.condicion ? `<span class="chip ${c.condicion === 'APROBADO' ? 'ok' : 'no'}">${c.condicion === 'APROBADO' ? 'Aprobado' : 'Desaprobado'}</span>` : '—'}</td></tr>`).join('');
+}).catch(e => mensaje($('m'), e.message, 'err'));
+</script></body></html>

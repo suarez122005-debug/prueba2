@@ -1,0 +1,56 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crear cuenta</title><link rel="stylesheet" href="estilos.css"></head><body>
+<div class="dividido">
+  <section class="izq"><div class="logo"><img src="img/logo.png" alt="Logo de la I.E.P. Oscar Miró Quesada" width="140"></div>
+    <h1>Oscar Miró Quesada</h1>
+    <p class="sub">Institución Educativa Privada · Valdiviezo, Ate</p>
+    <p class="contacto">Teléfono: <a href="tel:+51957301371">957 301 371</a><br>Correo: <a href="mailto:OMQ@gmail.com">OMQ@gmail.com</a></p></section>
+  <section class="der"><div class="tarjeta" style="max-width:560px">
+    <div id="vista-form">
+      <h1>Crear cuenta</h1><p style="color:var(--mut);margin:0">Tu solicitud será revisada por el director.</p>
+      <form id="f" novalidate>
+        <div class="fila">
+          <div><label for="rol">Soy</label><select id="rol"><option value="ALUMNO">Alumno</option><option value="PROFESOR">Profesor</option></select></div>
+          <div><label for="dni">DNI</label><input id="dni" inputmode="numeric" maxlength="8" autocomplete="off"></div>
+          <div><label for="nombres">Nombres</label><input id="nombres" autocomplete="given-name"></div>
+          <div><label for="apellidos">Apellidos</label><input id="apellidos" autocomplete="family-name"></div>
+          <div><label for="correo">Correo</label><input id="correo" type="email" autocomplete="email"></div>
+          <div><label for="telefono">Teléfono (opcional)</label><input id="telefono" inputmode="tel" autocomplete="tel"></div>
+        </div>
+        <div id="sec-alumno" class="fila">
+          <div><label for="fecha_nacimiento">Fecha de nacimiento</label><input id="fecha_nacimiento" type="date"></div><div></div>
+          <div><label for="apoderado_nombre">Nombre del apoderado</label><input id="apoderado_nombre"></div>
+          <div><label for="apoderado_telefono">Teléfono del apoderado</label><input id="apoderado_telefono" inputmode="tel"></div>
+        </div>
+        <div id="sec-profesor" class="fila oculto"><div><label for="especialidad">Especialidad (opcional)</label><input id="especialidad" placeholder="Ej.: Matemática"></div></div>
+        <div class="fila">
+          <div><label for="clave">Contraseña</label><input id="clave" type="password" autocomplete="new-password"></div>
+          <div><label for="clave2">Confirmar contraseña</label><input id="clave2" type="password" autocomplete="new-password"></div>
+        </div>
+        <p style="margin-top:20px"><button id="b">Enviar solicitud</button> <a href="/" style="margin-left:12px">Volver al login</a></p>
+        <p id="m" class="msg" role="alert"></p>
+      </form>
+    </div>
+    <div id="vista-ok" class="oculto">
+      <h1>Solicitud enviada</h1>
+      <p style="color:var(--mut)">Recibimos tu solicitud. El director la revisará. Hasta entonces no podrás iniciar sesión.</p>
+      <a class="btn" href="/">Volver al inicio</a>
+    </div>
+  </div></section>
+</div>
+<script src="app.js"></script><script>
+const $ = id => document.getElementById(id), f = $('f');
+$('rol').addEventListener('change', () => {
+  const a = $('rol').value === 'ALUMNO';
+  $('sec-alumno').classList.toggle('oculto', !a); $('sec-profesor').classList.toggle('oculto', a);
+});
+f.addEventListener('submit', async e => {
+  e.preventDefault(); mensaje($('m'), '');
+  if ($('clave').value !== $('clave2').value) return mensaje($('m'), 'Las contraseñas no coinciden.', 'err');
+  const campos = ['rol','dni','nombres','apellidos','correo','telefono','fecha_nacimiento','apoderado_nombre','apoderado_telefono','especialidad','clave'];
+  const body = Object.fromEntries(campos.map(c => [c, $(c).value]));
+  $('b').disabled = true;
+  try { await api('/api/solicitudes', { method: 'POST', body }); $('vista-form').classList.add('oculto'); $('vista-ok').classList.remove('oculto'); }
+  catch (err) { mensaje($('m'), err.message, 'err'); $('b').disabled = false; }
+});
+</script></body></html>

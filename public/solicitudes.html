@@ -1,0 +1,47 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solicitudes de cuenta</title><link rel="stylesheet" href="estilos.css"></head><body>
+<div class="app">
+  <nav class="lateral" id="menu" aria-label="Menú principal"></nav>
+  <main>
+    <h1>Solicitudes de cuenta</h1>
+    <div class="cols">
+      <div class="tarjeta"><table><thead><tr><th>DNI</th><th>Nombre</th><th>Rol</th><th>Fecha</th></tr></thead><tbody id="filas"></tbody></table><p id="vacio" class="vacio oculto">No hay solicitudes pendientes.</p></div>
+      <aside class="tarjeta" id="panel"><p class="vacio" style="padding:0">Elige una solicitud para revisarla.</p></aside>
+    </div>
+    <p id="m" class="msg" role="status"></p>
+  </main>
+</div>
+<script src="app.js"></script><script>
+const $ = id => document.getElementById(id); let lista = [], secciones = [], sel = null;
+async function cargar() {
+  lista = await api('/api/solicitudes'); sel = null; $('panel').innerHTML = '<p class="vacio" style="padding:0">Elige una solicitud para revisarla.</p>';
+  $('vacio').classList.toggle('oculto', lista.length > 0);
+  $('filas').innerHTML = lista.map(s => `<tr data-id="${s.id_solicitud}" tabindex="0"><td>${esc(s.dni)}</td><td>${esc(s.nombres)} ${esc(s.apellidos)}</td><td>${s.rol === 'ALUMNO' ? 'Alumno' : 'Profesor'}</td><td>${new Date(s.fecha_solicitud).toLocaleDateString('es-PE')}</td></tr>`).join('');
+}
+function abrir(id) {
+  sel = lista.find(s => s.id_solicitud == id); if (!sel) return;
+  document.querySelectorAll('tbody tr').forEach(tr => tr.classList.toggle('sel', tr.dataset.id == id));
+  const opts = secciones.map(x => `<option value="${x.id_seccion}" ${x.ocupados >= x.capacidad ? 'disabled' : ''}>${esc(x.grado)} ${esc(x.nivel.toLowerCase())} · ${esc(x.seccion)} (${esc(x.anio)}) – ${x.ocupados}/${x.capacidad}</option>`).join('');
+  $('panel').innerHTML = `<h2>Aprobar solicitud</h2><p style="margin:0">${esc(sel.nombres)} ${esc(sel.apellidos)} · ${sel.rol === 'ALUMNO' ? 'Alumno' : 'Profesor'}</p>
+    <p style="margin:4px 0 0;color:var(--mut);font-size:14px">DNI ${esc(sel.dni)} · ${esc(sel.correo)}</p>
+    ${sel.rol === 'ALUMNO' ? `<label for="sec">Grado y sección</label><select id="sec">${opts || '<option value="">No hay secciones abiertas</option>'}</select>` : ''}
+    <p style="margin-top:18px"><button id="ap">Aprobar y crear</button></p>
+    <label for="mot">Motivo del rechazo (opcional)</label><input id="mot" maxlength="200">
+    <p style="margin-top:12px"><button class="sec" id="re">Rechazar solicitud</button></p>`;
+  $('ap').onclick = () => accion('aprobar', { id_seccion: $('sec') ? $('sec').value : null });
+  $('re').onclick = () => accion('rechazar', { motivo: $('mot').value });
+}
+async function accion(tipo, body) {
+  mensaje($('m'), ''); document.querySelectorAll('#panel button').forEach(b => b.disabled = true);
+  try { await api(`/api/solicitudes/${sel.id_solicitud}/${tipo}`, { method: 'POST', body }); const n = sel.nombres;
+    await cargar(); mensaje($('m'), `Solicitud de ${n} ${tipo === 'aprobar' ? 'aprobada. La cuenta ya está activa.' : 'rechazada.'}`, 'ok'); }
+  catch (e) { mensaje($('m'), e.message, 'err'); document.querySelectorAll('#panel button').forEach(b => b.disabled = false); }
+}
+$('filas').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr) abrir(tr.dataset.id); });
+$('filas').addEventListener('keydown', e => { if (e.key === 'Enter') { const tr = e.target.closest('tr'); if (tr) abrir(tr.dataset.id); } });
+(async () => {
+  try { const me = await api('/api/auth/me'); if (me.rol !== 'DIRECTOR') return (location.href = '/inicio.html');
+    secciones = await api('/api/solicitudes/secciones'); await cargar(); }
+  catch (e) { if (e.status === 401) location.href = '/'; else mensaje($('m'), e.message, 'err'); }
+})();
+</script></body></html>

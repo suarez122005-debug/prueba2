@@ -1,0 +1,22 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cambiar contraseña</title><link rel="stylesheet" href="estilos.css"></head><body>
+<div class="app"><nav class="lateral" id="menu" aria-label="Menú principal"></nav>
+<main><h1>Cambiar contraseña</h1>
+<form id="f" class="tarjeta" style="max-width:440px" novalidate>
+  <label for="a">Contraseña actual</label><input id="a" type="password" autocomplete="current-password" required>
+  <label for="n">Contraseña nueva (mínimo 8 caracteres)</label><input id="n" type="password" autocomplete="new-password" required>
+  <label for="c">Repite la contraseña nueva</label><input id="c" type="password" autocomplete="new-password" required>
+  <p><button id="b" style="margin-top:18px">Guardar contraseña</button></p><p id="m" class="msg" role="alert"></p>
+</form></main></div>
+<script src="app.js"></script><script>
+const f = document.getElementById('f'), m = document.getElementById('m'), b = document.getElementById('b');
+exigir();
+f.addEventListener('submit', async e => {
+  e.preventDefault(); mensaje(m, '');
+  if (f.n.value !== f.c.value) return mensaje(m, 'Las contraseñas nuevas no coinciden.', 'err');
+  b.disabled = true;
+  try { await api('/api/auth/cambiar-clave', { method: 'POST', body: { actual: f.a.value, nueva: f.n.value } }); f.reset(); mensaje(m, 'Contraseña actualizada.', 'ok'); }
+  catch (err) { mensaje(m, err.message, 'err'); }
+  b.disabled = false;
+});
+</script></body></html>

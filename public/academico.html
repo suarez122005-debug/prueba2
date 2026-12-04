@@ -1,0 +1,49 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gestión académica</title><link rel="stylesheet" href="estilos.css"></head><body>
+<div class="app"><nav class="lateral" id="menu" aria-label="Menú principal"></nav>
+<main><h1>Gestión académica</h1><p id="m" class="msg" role="status"></p>
+<div class="grid2">
+ <section class="tarjeta"><h2>Grados</h2>
+  <div class="inline"><div><label for="g-n">Nombre</label><input id="g-n" maxlength="30" placeholder="1ro"></div>
+   <div><label for="g-v">Nivel</label><select id="g-v"><option>INICIAL</option><option>PRIMARIA</option><option selected>SECUNDARIA</option></select></div>
+   <button id="g-b">Agregar</button></div><div class="tabla-scroll"><table class="sinclic"><tbody id="g-t"></tbody></table></div></section>
+ <section class="tarjeta"><h2>Cursos</h2>
+  <div class="inline"><div><label for="c-n">Nombre</label><input id="c-n" maxlength="80" placeholder="Matemática"></div><button id="c-b">Agregar</button></div>
+  <div class="tabla-scroll"><table class="sinclic"><tbody id="c-t"></tbody></table></div></section>
+ <section class="tarjeta"><h2>Secciones</h2>
+  <div class="inline"><div><label for="s-g">Grado</label><select id="s-g"></select></div><div><label for="s-a">Año</label><select id="s-a"></select></div>
+   <div><label for="s-n">Sección</label><input id="s-n" maxlength="5" placeholder="A"></div><div><label for="s-c">Capacidad</label><input id="s-c" type="number" min="1" max="255" value="30"></div>
+   <button id="s-b">Agregar</button></div><div class="tabla-scroll"><table class="sinclic"><tbody id="s-t"></tbody></table></div></section>
+ <section class="tarjeta"><h2>Asignaciones (profesor, curso y sección)</h2>
+  <div class="inline"><div><label for="a-c">Curso</label><select id="a-c"></select></div><div><label for="a-s">Sección</label><select id="a-s"></select></div>
+   <div><label for="a-p">Profesor</label><select id="a-p"></select></div><button id="a-b">Asignar</button></div>
+  <p id="a-aviso" class="vacio oculto" style="padding:0 0 8px">Aún no hay profesores aprobados. Aprueba una solicitud de profesor para poder asignarle cursos.</p>
+  <div class="tabla-scroll"><table class="sinclic"><tbody id="a-t"></tbody></table></div></section>
+</div></main></div>
+<script src="app.js"></script><script>
+const $ = id => document.getElementById(id), M = $('m');
+const nivel = n => n.charAt(0) + n.slice(1).toLowerCase();
+const opciones = (lista, valor, texto, vacio) => lista.length ? lista.map(x => `<option value="${x[valor]}">${esc(texto(x))}</option>`).join('') : `<option value="">${vacio}</option>`;
+const filas = (lista, texto, ruta, id) => lista.length ? lista.map(x => `<tr><td>${esc(texto(x))}</td><td style="text-align:right"><button class="sec mini" data-ruta="${ruta}" data-id="${x[id]}">Eliminar</button></td></tr>`).join('') : '<tr><td class="vacio">Sin registros todavía.</td></tr>';
+async function cargar() {
+  const [anios, grados, cursos, secs, profs, asigs] = await Promise.all(['anios', 'grados', 'cursos', 'secciones', 'profesores', 'asignaciones'].map(r => api('/api/academico/' + r)));
+  $('g-t').innerHTML = filas(grados, g => `${g.nombre} ${nivel(g.nivel)}`, 'grados', 'id_grado');
+  $('c-t').innerHTML = filas(cursos, c => c.nombre, 'cursos', 'id_curso');
+  $('s-t').innerHTML = filas(secs, s => `${s.grado} ${nivel(s.nivel)} · sección ${s.seccion} · ${s.anio} · cap. ${s.capacidad}`, 'secciones', 'id_seccion');
+  $('a-t').innerHTML = filas(asigs, a => `${a.curso} · ${a.grado} ${nivel(a.nivel)} ${a.seccion} (${a.anio}) → ${a.apellidos}, ${a.nombres}`, 'asignaciones', 'id_asignacion');
+  $('s-g').innerHTML = opciones(grados, 'id_grado', g => `${g.nombre} ${nivel(g.nivel)}`, 'Crea un grado primero');
+  $('s-a').innerHTML = opciones(anios, 'id_anio', a => a.nombre + (a.estado === 'CERRADO' ? ' (cerrado)' : ''), 'No hay años escolares');
+  $('a-c').innerHTML = opciones(cursos, 'id_curso', c => c.nombre, 'Crea un curso primero');
+  $('a-s').innerHTML = opciones(secs, 'id_seccion', s => `${s.grado} ${nivel(s.nivel)} ${s.seccion} (${s.anio})`, 'Crea una sección primero');
+  $('a-p').innerHTML = opciones(profs, 'id_profesor', p => `${p.apellidos}, ${p.nombres}`, 'Sin profesores');
+  $('a-aviso').classList.toggle('oculto', profs.length > 0);
+}
+async function hacer(fn, ok) { mensaje(M, ''); try { await fn(); await cargar(); if (ok) mensaje(M, ok, 'ok'); } catch (e) { mensaje(M, e.message, 'err'); } }
+const crear = (ruta, body, ok) => hacer(() => api('/api/academico/' + ruta, { method: 'POST', body }), ok);
+$('g-b').onclick = () => crear('grados', { nombre: $('g-n').value, nivel: $('g-v').value }, 'Grado agregado.').then(() => ($('g-n').value = ''));
+$('c-b').onclick = () => crear('cursos', { nombre: $('c-n').value }, 'Curso agregado.').then(() => ($('c-n').value = ''));
+$('s-b').onclick = () => crear('secciones', { id_grado: $('s-g').value, id_anio: $('s-a').value, nombre: $('s-n').value, capacidad: $('s-c').value }, 'Sección agregada.');
+$('a-b').onclick = () => crear('asignaciones', { id_curso: $('a-c').value, id_seccion: $('a-s').value, id_profesor: $('a-p').value }, 'Asignación creada.');
+document.addEventListener('click', e => { const b = e.target.closest('button[data-ruta]'); if (b && confirm('¿Eliminar este registro?')) hacer(() => api(`/api/academico/${b.dataset.ruta}/${b.dataset.id}`, { method: 'DELETE' }), 'Registro eliminado.'); });
+exigir('DIRECTOR').then(u => u && cargar()).catch(e => mensaje(M, e.message, 'err'));
+</script></body></html>

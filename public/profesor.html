@@ -1,0 +1,68 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Registro de notas</title><link rel="stylesheet" href="estilos.css"></head><body>
+<div class="app"><nav class="lateral" id="menu" aria-label="Menú principal"></nav>
+<main><h1>Registro de notas</h1>
+<div class="barra">
+  <div><label for="asig">Curso y sección</label><select id="asig"></select></div>
+  <div><label for="bim">Bimestre</label><select id="bim"></select></div>
+  <div><label for="tipo">Tipo de evaluación</label><select id="tipo"></select></div>
+</div>
+<p id="estado" class="msg" style="margin:0 0 8px"></p>
+<div class="tarjeta tabla-scroll"><table class="sinclic"><thead><tr><th>N°</th><th>Alumno</th><th>Nota (0 a 20)</th><th>Observación</th><th>Acciones</th></tr></thead><tbody id="filas"></tbody></table>
+<p id="vacio" class="vacio oculto"></p></div>
+<p style="margin-top:16px"><button id="todas" disabled>Guardar todas</button></p>
+<p id="m" class="msg" role="status"></p>
+<p class="vacio" style="padding:0">Solo ves tus cursos. Cuando un bimestre se cierra, ya no se pueden crear, modificar ni eliminar notas.</p>
+</main></div>
+<script src="app.js"></script><script>
+const $ = id => document.getElementById(id), M = $('m');
+let cerrado = false, alumnos = [];
+const fmt = v => (v == null ? '' : String(Number(v)));
+async function cargarBimestres() {
+  const id = $('asig').value; if (!id) return;
+  const bs = await api(`/api/notas/asignacion/${id}/bimestres`);
+  const abierto = bs.find(b => b.estado === 'ABIERTO') || bs[0];
+  $('bim').innerHTML = bs.map(b => `<option value="${b.id_bimestre}" ${abierto && b.id_bimestre === abierto.id_bimestre ? 'selected' : ''}>Bimestre ${b.numero}${b.estado === 'CERRADO' ? ' (cerrado)' : ''}</option>`).join('');
+}
+async function cargarAlumnos() {
+  mensaje(M, ''); const id = $('asig').value, bim = $('bim').value;
+  if (!id || !bim) { $('filas').innerHTML = ''; return; }
+  const d = await api(`/api/notas/asignacion/${id}?bimestre=${bim}&tipo=${encodeURIComponent($('tipo').value)}`);
+  cerrado = d.bimestre_estado === 'CERRADO'; alumnos = d.alumnos;
+  mensaje($('estado'), cerrado ? 'Este bimestre está cerrado: solo puedes ver las notas.' : 'Bimestre abierto: puedes registrar y modificar notas.', cerrado ? 'err' : 'ok');
+  $('vacio').classList.toggle('oculto', alumnos.length > 0); $('vacio').textContent = 'No hay alumnos matriculados en esta sección.';
+  $('todas').disabled = cerrado || !alumnos.length;
+  $('filas').innerHTML = alumnos.map((a, i) => `<tr data-m="${a.id_matricula}" data-n="${a.id_nota || ''}" data-orig="${fmt(a.valor)}|${esc(a.observacion || '')}">
+    <td>${i + 1}</td><td>${esc(a.apellidos)}, ${esc(a.nombres)}</td>
+    <td><input class="nota" type="number" min="0" max="20" step="0.01" inputmode="decimal" aria-label="Nota de ${esc(a.apellidos)}" value="${fmt(a.valor)}" ${cerrado ? 'disabled' : ''}></td>
+    <td><input maxlength="200" aria-label="Observación de ${esc(a.apellidos)}" value="${esc(a.observacion || '')}" ${cerrado ? 'disabled' : ''}></td>
+    <td>${cerrado ? '' : `<button class="mini" data-acc="g">Guardar</button> ${a.id_nota ? '<button class="sec mini" data-acc="e">Eliminar</button>' : ''}`}</td></tr>`).join('');
+}
+const cuerpo = tr => ({ id_asignacion: $('asig').value, id_bimestre: $('bim').value, id_matricula: tr.dataset.m, tipo_evaluacion: $('tipo').value,
+  valor: tr.querySelector('.nota').value, observacion: tr.querySelectorAll('input')[1].value });
+async function guardar(tr) { await api('/api/notas', { method: 'PUT', body: cuerpo(tr) }); }
+async function seguro(fn, ok) { mensaje(M, ''); try { await fn(); await cargarAlumnos(); if (ok) mensaje(M, ok, 'ok'); } catch (e) { mensaje(M, e.message, 'err'); } }
+$('filas').addEventListener('click', e => {
+  const b = e.target.closest('button[data-acc]'); if (!b) return; const tr = b.closest('tr');
+  if (b.dataset.acc === 'g') seguro(() => guardar(tr), 'Nota guardada.');
+  else if (confirm('¿Eliminar esta nota?')) seguro(() => api('/api/notas/' + tr.dataset.n, { method: 'DELETE' }), 'Nota eliminada.');
+});
+$('todas').onclick = async () => {
+  const cambiadas = [...document.querySelectorAll('#filas tr')].filter(tr => tr.querySelector('.nota').value !== '' && `${tr.querySelector('.nota').value}|${tr.querySelectorAll('input')[1].value}` !== tr.dataset.orig);
+  if (!cambiadas.length) return mensaje(M, 'No hay cambios por guardar.');
+  mensaje(M, ''); let ok = 0; const fallos = [];
+  for (const tr of cambiadas) { try { await guardar(tr); ok++; } catch (e) { fallos.push(`${tr.children[1].textContent}: ${e.message}`); } }
+  await cargarAlumnos().catch(() => {});
+  if (fallos.length) mensaje(M, `Se guardaron ${ok}. No se pudo guardar: ${fallos.join(' · ')}`, 'err'); else mensaje(M, `Se guardaron ${ok} notas.`, 'ok');
+};
+$('asig').onchange = async () => { try { await cargarBimestres(); await cargarAlumnos(); } catch (e) { mensaje(M, e.message, 'err'); } };
+$('bim').onchange = $('tipo').onchange = () => cargarAlumnos().catch(e => mensaje(M, e.message, 'err'));
+exigir('PROFESOR').then(async u => {
+  if (!u) return;
+  const d = await api('/api/notas/mis-asignaciones');
+  $('tipo').innerHTML = d.tipos.map(t => `<option>${esc(t)}</option>`).join('');
+  if (!d.asignaciones.length) { $('asig').innerHTML = '<option value="">Sin cursos asignados</option>'; $('vacio').classList.remove('oculto'); $('vacio').textContent = 'Todavía no tienes cursos asignados. Pide al director que te asigne uno en Académico.'; return; }
+  $('asig').innerHTML = d.asignaciones.map(a => `<option value="${a.id_asignacion}">${esc(a.curso)} · ${esc(a.grado)} ${esc(a.nivel.toLowerCase())} ${esc(a.seccion)} (${esc(a.anio)})</option>`).join('');
+  await cargarBimestres(); await cargarAlumnos();
+}).catch(e => mensaje(M, e.message, 'err'));
+</script></body></html>
